@@ -5,6 +5,17 @@ import { createRequire } from "module";
 const require = createRequire(import.meta.url);
 const pkg = require("./package.json");
 
+// Module scope, because a config reset runs the plugin function again
+let viteDevServer;
+
+async function closeViteDevServer() {
+	process.off("SIGINT", closeViteDevServer);
+
+	const server = viteDevServer;
+	viteDevServer = undefined;
+	await server?.close();
+}
+
 /**
  * Options which can be passed to eleventy-plugin-vite
  * @typedef {Object} EleventyViteOptions
@@ -51,15 +62,24 @@ export default function (eleventyConfig, options = {}) {
 	);
 
 	serverOptions.setup = async () => {
-		// Use Vite as Middleware
-		const viteDevServer = await eleventyVite.getServer();
+		// Close first, the HMR WebSocket uses a fixed port
+		await closeViteDevServer();
 
-		process.on("SIGINT", async () => {
-			await viteDevServer.close();
-		});
+		// Use Vite as Middleware
+		const server = await eleventyVite.getServer();
+		viteDevServer = server;
+
+		// Fallback for core versions that ignore `close` below
+		process.on("SIGINT", closeViteDevServer);
 
 		return {
-			middleware: [viteDevServer.middlewares],
+			middleware: [server.middlewares],
+			// Core calls this after the next `setup`, so don’t close a newer server
+			close: async () => {
+				if (viteDevServer === server) {
+					await closeViteDevServer();
+				}
+			},
 		};
 	};
 
