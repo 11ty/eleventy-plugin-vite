@@ -4,10 +4,18 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
     assignees: [KiwiKilian]
 
   - package-ecosystem: github-actions
-    directories: [/, ".github/workflows/**"]
+    directory: /
     schedule:
       interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      github-actions:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
     assignees: [KiwiKilian]
